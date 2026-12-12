@@ -64,6 +64,9 @@ jobs:
       - name: Run migrations
         run: python manage.py migrate --noinput
 
+      - name: Collect static files for WhiteNoise
+        run: python manage.py collectstatic --noinput
+
       - name: Run tests
         run: pytest --cov=apps --cov-report=term-missing
 
