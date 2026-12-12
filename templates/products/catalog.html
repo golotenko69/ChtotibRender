@@ -2,26 +2,22 @@
 {% block title %}Каталог товаров — Чтотиб Render{% endblock %}
 
 {% block content %}
-<section class="section section--dark" style="position:relative;overflow:hidden;padding:56px 0 40px;">
-    <div class="texture-overlay fdm-layers"></div>
-    <div class="texture-overlay blueprint-grid"></div>
-    <div class="container" style="position:relative;">
-        <span class="section-label">01 / Каталог</span>
-        <h1 style="color:#fff;margin-bottom:0;">Готовые изделия</h1>
-    </div>
-</section>
+<section class="page-heading"><div class="container">
+    <h1>Каталог изделий</h1>
+</div></section>
 
 <section class="section section--warm">
     <div class="container">
+        {% if query or active_category or page_obj.paginator.count > 6 %}
         <form method="get" class="catalog-filters">
-            <input type="text" name="q" value="{{ query }}" placeholder="Поиск по названию или артикулу" class="form-input">
-            <select name="category" class="form-select" onchange="this.form.submit()">
+            <input type="search" aria-label="Поиск по названию или артикулу" name="q" value="{{ query }}" placeholder="Поиск по названию или артикулу" class="form-input">
+            <select aria-label="Категория" name="category" class="form-select">
                 <option value="">Все категории</option>
                 {% for category in categories %}
                     <option value="{{ category.slug }}" {% if active_category.slug == category.slug %}selected{% endif %}>{{ category.name }}</option>
                 {% endfor %}
             </select>
-            <select name="sort" class="form-select" onchange="this.form.submit()">
+            <select aria-label="Сортировка" name="sort" class="form-select">
                 <option value="new" {% if sort == "new" %}selected{% endif %}>Сначала новые</option>
                 <option value="price_asc" {% if sort == "price_asc" %}selected{% endif %}>Сначала дешевле</option>
                 <option value="price_desc" {% if sort == "price_desc" %}selected{% endif %}>Сначала дороже</option>
@@ -29,6 +25,7 @@
             </select>
             <button type="submit" class="btn btn--primary">Применить</button>
         </form>
+        {% endif %}
 
         {% if page_obj.object_list %}
             <div class="product-grid">
@@ -38,22 +35,22 @@
             </div>
 
             {% if page_obj.has_other_pages %}
-            <nav class="pagination">
+            <nav class="pagination" aria-label="Страницы каталога">
                 {% if page_obj.has_previous %}
-                    <a href="?page={{ page_obj.previous_page_number }}&q={{ query }}&category={{ active_category.slug|default:'' }}&sort={{ sort }}">&larr; Назад</a>
+                    <a href="?page={{ page_obj.previous_page_number }}&q={{ query|urlencode }}&category={{ active_category.slug|default:'' }}&sort={{ sort }}">&larr; Назад</a>
                 {% endif %}
                 <span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
                 {% if page_obj.has_next %}
-                    <a href="?page={{ page_obj.next_page_number }}&q={{ query }}&category={{ active_category.slug|default:'' }}&sort={{ sort }}">Вперед &rarr;</a>
+                    <a href="?page={{ page_obj.next_page_number }}&q={{ query|urlencode }}&category={{ active_category.slug|default:'' }}&sort={{ sort }}">Вперед &rarr;</a>
                 {% endif %}
             </nav>
             {% endif %}
         {% else %}
-            <p class="empty-state">Ничего не найдено. Попробуйте изменить фильтры.</p>
+            <p class="empty-state">{% if query or active_category %}Ничего не найдено. <a href="{% url 'products:catalog' %}">Сбросить фильтры</a>{% else %}Готовых изделий пока нет. Можно заказать печать по своему файлу или <a href="{% url 'scanning:form' %}">сканирование предмета</a>.{% endif %}</p>
         {% endif %}
 
-        <div style="margin-top:40px;text-align:center;">
-            <a href="{% url 'print_requests:form' %}" class="btn btn--outline">Нужного товара нет? Напечатаем по вашей модели →</a>
+        <div class="catalog-tail">
+            <a href="{% url 'print_requests:form' %}" class="btn btn--outline">Заказать печать своей модели</a>
         </div>
     </div>
 </section>

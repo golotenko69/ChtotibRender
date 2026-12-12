@@ -42,7 +42,7 @@ jobs:
       DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ env.DEPLOY_SHA }}
 
@@ -54,17 +54,17 @@ jobs:
           echo "tag=${DEPLOY_SHA::12}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GHCR
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Build and push image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           push: true
@@ -77,6 +77,12 @@ jobs:
           cache-to: type=gha,mode=max
 
   deploy:
+    concurrency:
+      group: production-vps
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
     needs: build-and-push
     runs-on: ubuntu-latest
     env:
@@ -86,9 +92,20 @@ jobs:
         if: env.SSH_HOST == ''
         run: echo "::notice::SSH_HOST secret is not set - image pushed, VPS deploy skipped."
 
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: env.SSH_HOST != ''
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Check release configuration hashes
+        if: env.SSH_HOST != ''
+        id: config
+        run: |
+          echo "nginx=$(sha256sum nginx/nginx.conf | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "compose=$(sha256sum docker-compose.prod.yml | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
       - name: Deploy over SSH
         if: env.SSH_HOST != ''
-        uses: appleboy/ssh-action@v1.2.5
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
@@ -97,10 +114,11 @@ jobs:
           script: |
             set -e
             cd "${{ secrets.DEPLOY_PATH }}"
+            echo "${{ steps.config.outputs.nginx }}  nginx/nginx.conf" | sha256sum -c -
+            echo "${{ steps.config.outputs.compose }}  docker-compose.prod.yml" | sha256sum -c -
             echo "IMAGE_NAME=${{ needs.build-and-push.outputs.image }}" > .env.deploy
             echo "IMAGE_TAG=${{ needs.build-and-push.outputs.image_tag }}" >> .env.deploy
+            trap 'docker logout ghcr.io' EXIT
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-            docker compose -f docker-compose.prod.yml --env-file .env --env-file .env.deploy pull web
-            docker compose -f docker-compose.prod.yml --env-file .env --env-file .env.deploy up -d
-            docker logout ghcr.io
-            docker image prune -f
+            docker compose -f docker-compose.prod.yml --env-file .env --env-file .env.deploy pull web nginx
+            docker compose -f docker-compose.prod.yml --env-file .env --env-file .env.deploy up -d --wait --wait-timeout 180

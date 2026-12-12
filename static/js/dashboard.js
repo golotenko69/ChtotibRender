@@ -28,11 +28,24 @@
             }, 6000);
         });
 
-        // Close mobile sidebar when a nav link is tapped.
-        document.querySelectorAll(".dash-nav__link").forEach(function (link) {
-            link.addEventListener("click", function () {
-                document.querySelector(".dash-sidebar").classList.remove("is-open");
+        const sidebar = document.getElementById("staff-nav");
+        const toggle = document.querySelector(".dash-topbar__burger");
+        const dismiss = document.querySelector(".dash-dismiss");
+        if (sidebar && toggle && dismiss) {
+            function closeMenu() {
+                sidebar.classList.remove("is-open");
+                toggle.setAttribute("aria-expanded", "false");
+                toggle.focus();
+            }
+            toggle.addEventListener("click", function () {
+                sidebar.classList.add("is-open");
+                toggle.setAttribute("aria-expanded", "true");
+                sidebar.querySelector("a").focus();
             });
-        });
+            dismiss.addEventListener("click", closeMenu);
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape" && sidebar.classList.contains("is-open")) closeMenu();
+            });
+        }
     });
 })();

@@ -4,7 +4,7 @@
 
 {% block content %}
 <form method="get" class="dash-filterbar">
-    <input type="text" name="q" value="{{ query }}" placeholder="Поиск по номеру, телефону, email" class="dash-input" style="max-width:280px;">
+    <input type="search" aria-label="Поиск по номеру, телефону или email" name="q" value="{{ query }}" placeholder="Поиск по номеру, телефону, email" class="dash-input" style="max-width:280px;">
     <div class="dash-filterbar__tabs">
         <a href="?{% if query %}q={{ query }}&{% endif %}" class="dash-tab {% if not status %}is-active{% endif %}">Все</a>
         {% for code, label in status_choices %}

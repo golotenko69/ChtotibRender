@@ -1,6 +1,9 @@
+from io import BytesIO
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 
 from apps.products.models import Category, Product
 
@@ -46,10 +49,15 @@ def staff_client(client, admin_user):
     return client
 
 
+@pytest.fixture(autouse=True)
+def isolate_uploads(settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+
+
 def _tiny_jpeg_bytes():
-    # Minimal valid-looking JPEG header + payload, enough to pass our
-    # magic-byte sniffing without pulling in Pillow-generated fixtures.
-    return b"\xff\xd8\xff\xe0" + b"\x00" * 64
+    stream = BytesIO()
+    Image.new("RGB", (4, 4)).save(stream, "JPEG")
+    return stream.getvalue()
 
 
 @pytest.fixture

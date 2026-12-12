@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.core.emails import send_scanning_request_emails
@@ -18,6 +19,7 @@ def scanning_request(request):
                     ScanningRequestImage(request=scan_request, image=photo) for photo in photos
                 ])
             send_scanning_request_emails(scan_request)
+            request.session["scanning_confirmation"] = scan_request.request_number
             return redirect("scanning:success", request_number=scan_request.request_number)
     else:
         form = ScanningRequestForm()
@@ -26,5 +28,7 @@ def scanning_request(request):
 
 
 def success(request, request_number):
+    if request.session.get("scanning_confirmation") != request_number:
+        raise Http404
     scan_request = get_object_or_404(ScanningRequest, request_number=request_number)
     return render(request, "orders/success.html", {"object": scan_request, "kind": "3D-сканирование"})

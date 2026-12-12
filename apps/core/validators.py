@@ -4,11 +4,14 @@ Applied to every FileField / ImageField that accepts client uploads
 (product images excluded — those are managed by staff in the admin).
 """
 import os
+import re
 import uuid
+import zipfile
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils.deconstruct import deconstructible
+from PIL import Image
 
 # Extensions that are explicitly forbidden, even if somehow whitelisted
 # elsewhere. Defence in depth against executable / script uploads.
@@ -80,31 +83,54 @@ validate_image_upload = ExtensionAllowlistValidator(IMAGE_EXTENSIONS, MAX_IMAGE_
 validate_model_upload = ExtensionAllowlistValidator(MODEL_EXTENSIONS, MAX_MODEL_SIZE_MB)
 
 
-# Magic-byte signatures we can sanity-check without extra dependencies.
-_IMAGE_SIGNATURES = {
-    b"\xff\xd8\xff": "image/jpeg",
-    b"\x89PNG\r\n\x1a\n": "image/png",
-    b"RIFF": "image/webp",  # WEBP starts with RIFF....WEBP
-}
-
-
-def validate_image_content(file_obj):
-    """Sniff the first bytes to make sure the payload is really an image,
-    not just a renamed file with an image extension."""
+def validate_model_file_content(upload):
+    """Check format markers without loading a large model into memory."""
+    upload.seek(0)
     try:
-        file_obj.seek(0)
-        header = file_obj.read(16)
+        header = upload.read(65536)
+        ext = _ext(upload.name)
+        if ext == ".stl":
+            faces = int.from_bytes(header[80:84], "little")
+            valid = (faces > 0 and 84 + 50 * faces == upload.size) or (
+                header.lstrip().lower().startswith(b"solid") and b"facet" in header.lower()
+            )
+        elif ext == ".obj":
+            valid = any(re.match(rb"^\s*v\s+[-+.\d]", line) for line in header.splitlines())
+        elif ext in {".stp", ".step"}:
+            valid = b"ISO-10303-21;" in header.upper()
+        elif ext == ".3mf":
+            try:
+                upload.seek(0)
+                with zipfile.ZipFile(upload) as archive:
+                    valid = any(
+                        name.lower().startswith("3d/") and name.lower().endswith(".model")
+                        for name in archive.namelist()
+                    )
+            except (zipfile.BadZipFile, ValueError, OSError, NotImplementedError):
+                valid = False
+        else:
+            valid = False
+        if not valid:
+            raise ValidationError("Формат модели не распознан. Проверьте файл или приложите ссылку.")
     finally:
-        file_obj.seek(0)
+        upload.seek(0)
 
-    if header.startswith(b"\xff\xd8\xff"):
-        return
-    if header.startswith(b"\x89PNG\r\n\x1a\n"):
-        return
-    if header[:4] == b"RIFF" and header[8:12] == b"WEBP":
-        return
 
-    raise ValidationError("Файл не является допустимым изображением.")
+def validate_image_content(upload):
+    formats = {".jpeg": "JPEG", ".jpg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
+    try:
+        upload.seek(0)
+        with Image.open(upload, formats=[formats[_ext(upload.name)]]) as image:
+            if image.width * image.height > 32_000_000 or getattr(image, "is_animated", False):
+                raise ValidationError("Загрузите неподвижное фото до 32 мегапикселей.")
+            image.verify()
+        upload.seek(0)
+        with Image.open(upload) as image:
+            image.load()
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ValidationError("Проверьте формат и целостность фотографии.") from exc
+    finally:
+        upload.seek(0)
 
 
 def safe_upload_filename(instance, filename, subdir):

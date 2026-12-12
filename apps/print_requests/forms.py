@@ -1,7 +1,12 @@
 from django import forms
 from django.core.exceptions import ValidationError
 
-from apps.core.validators import validate_image_content, validate_image_upload, validate_model_upload
+from apps.core.validators import (
+    validate_image_content,
+    validate_image_upload,
+    validate_model_file_content,
+    validate_model_upload,
+)
 
 from .models import CustomPrintRequest
 
@@ -30,12 +35,16 @@ class MultiFileField(forms.FileField):
         cleaned = []
         for f in data:
             validate_image_upload(f)
-            validate_image_content(f.file)
+            validate_image_content(f)
             cleaned.append(f)
         return cleaned
 
 
 class CustomPrintRequestForm(forms.ModelForm):
+    model_url = forms.URLField(
+        label="Ссылка на модель", required=False, max_length=200, assume_scheme="https",
+        widget=forms.URLInput(attrs={"class": "form-input", "placeholder": "https://…"}),
+    )
     photos = MultiFileField(
         required=False,
         label="Дополнительные фотографии",
@@ -58,7 +67,6 @@ class CustomPrintRequestForm(forms.ModelForm):
             "material": forms.Select(attrs={"class": "form-select"}),
             "color": forms.TextInput(attrs={"class": "form-input", "placeholder": "Например, черный"}),
             "deadline": forms.DateInput(attrs={"class": "form-input", "type": "date"}),
-            "model_url": forms.URLInput(attrs={"class": "form-input", "placeholder": "https://..."}),
             "model_file": forms.ClearableFileInput(attrs={"accept": ".stl,.obj,.3mf,.step,.stp"}),
             "comment": forms.Textarea(attrs={"class": "form-textarea", "rows": 3}),
         }
@@ -67,6 +75,7 @@ class CustomPrintRequestForm(forms.ModelForm):
         model_file = self.cleaned_data.get("model_file")
         if model_file:
             validate_model_upload(model_file)
+            validate_model_file_content(model_file)
         return model_file
 
     def clean(self):

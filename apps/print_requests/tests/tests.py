@@ -70,3 +70,19 @@ class TestCustomPrintRequestForm:
         payload = _base_payload()
         response = client.post(reverse("print_requests:form"), {**payload, "model_file": sample_stl})
         assert response.status_code == 302
+
+
+def test_invalid_model_content():
+    from django.core.exceptions import ValidationError
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.core.validators import validate_model_file_content
+
+    with pytest.raises(ValidationError):
+        validate_model_file_content(SimpleUploadedFile("wrong.stl", b"unrelated"))
+
+
+def test_print_confirmation_is_private(client, sample_stl):
+    response = client.post(reverse("print_requests:form"), {**_base_payload(), "model_file": sample_stl})
+    client.logout()
+    assert client.get(response.url).status_code == 404

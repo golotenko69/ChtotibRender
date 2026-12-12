@@ -1,6 +1,7 @@
 """Session-based cart. No user accounts involved: state lives entirely
 in the anonymous Django session, keyed by product id -> quantity."""
 from decimal import Decimal
+from functools import cached_property
 
 from django.conf import settings
 
@@ -57,12 +58,26 @@ class Cart:
     def __len__(self):
         return sum(item["quantity"] for item in self.cart.values())
 
+    def reconcile(self):
+        changed = False
+        for key in list(self.cart):
+            product = self.products.get(key)
+            if not product:
+                self.remove(key)
+                changed = True
+            elif self.cart[key]["quantity"] > product.stock:
+                self.update(key, product.stock)
+                changed = True
+        return changed
+
+    @cached_property
+    def products(self):
+        items = Product.objects.active().in_stock().filter(id__in=self.cart)
+        return {str(p.id): p for p in items}
+
     def __iter__(self):
-        product_ids = self.cart.keys()
-        products = Product.objects.filter(id__in=product_ids)
-        products_map = {str(p.id): p for p in products}
         for product_id, item in self.cart.items():
-            product = products_map.get(product_id)
+            product = self.products.get(product_id)
             if not product:
                 continue
             quantity = item["quantity"]

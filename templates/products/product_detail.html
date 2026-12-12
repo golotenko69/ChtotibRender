@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load humanize %}
+{% load humanize static %}
 
 {% block title %}{{ product.name }} — Чтотиб Render{% endblock %}
 {% block meta_description %}{{ product.short_description|default:product.name }}{% endblock %}
@@ -7,21 +7,25 @@
 {% block content %}
 <section class="section section--white">
     <div class="container">
+        <a class="shop-back" href="{% url 'products:catalog' %}">← Каталог изделий</a>
         <div class="product-detail">
-            <div class="product-detail__gallery">
+            {% if product.main_image or product.images.all %}
+            <div class="product-detail__gallery" data-gallery>
                 {% if product.main_image %}
-                    <img src="{{ product.main_image.url }}" alt="{{ product.name }}" class="product-detail__main-image">
-                {% else %}
-                    <div class="product-detail__placeholder">{% include "components/cube-logo.html" with size=90 %}</div>
+                    <img src="{{ product.main_image.url }}" alt="{{ product.name }}" class="product-detail__main-image" width="800" height="600">
+                {% elif product.images.all %}
+                    {% with first=product.images.all.0 %}<img src="{{ first.image.url }}" alt="{{ first.alt_text|default:product.name }}" class="product-detail__main-image" width="800" height="600">{% endwith %}
                 {% endif %}
                 {% if product.images.all %}
                     <div class="product-detail__thumbs">
+                        {% if product.main_image %}<a href="{{ product.main_image.url }}" aria-label="Основное фото" aria-current="true"><img src="{{ product.main_image.url }}" alt="{{ product.name }}" width="66" height="66"></a>{% endif %}
                         {% for img in product.images.all %}
-                            <img src="{{ img.image.url }}" alt="{{ img.alt_text|default:product.name }}">
+                            <a href="{{ img.image.url }}" aria-label="Посмотреть фото {{ forloop.counter }}"><img loading="lazy" width="66" height="66" src="{{ img.image.url }}" alt="{{ img.alt_text|default:product.name }}"></a>
                         {% endfor %}
                     </div>
                 {% endif %}
             </div>
+            {% endif %}
             <div>
                 {% if product.category %}<span class="section-label" style="margin-bottom:8px;">{{ product.category.name }}</span>{% endif %}
                 <h1>{{ product.name }}</h1>
@@ -32,14 +36,15 @@
                 <p class="product-detail__stock {% if not product.is_in_stock %}product-detail__stock--out{% endif %}">
                     {% if product.is_in_stock %}● В наличии{% else %}● Нет в наличии{% endif %}
                 </p>
-                {% if product.description %}<p>{{ product.description|linebreaks }}</p>{% endif %}
+                {% if product.description %}<div>{{ product.description|linebreaks }}</div>{% endif %}
 
                 <form method="post" action="{% url 'orders:cart_add' product.id %}" class="product-detail__add-form">
                     {% csrf_token %}
                     <input type="hidden" name="next" value="{{ request.path }}">
-                    <input type="number" id="qty" name="quantity" value="1" min="1" class="form-input form-input--qty">
-                    <button type="submit" class="btn btn--primary btn--lg" {% if not product.is_in_stock %}disabled{% endif %}>Добавить в заявку</button>
+                    <input type="number" id="qty" aria-label="Количество" name="quantity" value="1" min="1" max="{{ product.stock }}" class="form-input form-input--qty">
+                    <button type="submit" class="btn btn--primary btn--lg" {% if not product.is_in_stock %}disabled{% endif %}>В корзину</button>
                 </form>
+                <p>Оплата на сайте не требуется. После заявки мастер согласует стоимость и срок.</p>
                 <p class="product-detail__sku">Артикул: {{ product.sku }}</p>
             </div>
         </div>
@@ -49,8 +54,7 @@
 {% if related %}
 <section class="section section--warm">
     <div class="container">
-        <span class="section-label">Похожие товары</span>
-        <h2 class="extrude-line" style="margin-bottom:36px;">Вам может понравиться</h2>
+        <h2 style="margin-bottom:36px;">Похожие товары</h2>
         <div class="product-grid">
             {% for p in related %}
                 {% include "components/product-card.html" with product=p %}
@@ -60,3 +64,5 @@
 </section>
 {% endif %}
 {% endblock %}
+
+{% block extra_scripts %}<script src="{% static 'js/gallery.js' %}" defer></script>{% endblock %}

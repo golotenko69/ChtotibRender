@@ -77,53 +77,29 @@
         });
     }
 
-    // Sticky header gains a solid/blurred background once the page scrolls
-    // past the hero, matching the blueprint reference site.
-    function initNavbarScroll() {
-        var navbar = document.querySelector(".navbar");
-        if (!navbar) return;
-        function onScroll() {
-            navbar.classList.toggle("is-scrolled", window.scrollY > 24);
-        }
-        window.addEventListener("scroll", onScroll, { passive: true });
-        onScroll();
-    }
-
-    // FAQ accordion — single-open, animated via max-height in CSS.
-    function initFaqAccordion() {
-        document.querySelectorAll(".faq-item__q").forEach(function (btn) {
-            btn.addEventListener("click", function () {
-                var item = btn.closest(".faq-item");
-                var wasOpen = item.classList.contains("is-open");
-                item.closest(".faq-list").querySelectorAll(".faq-item.is-open").forEach(function (open) {
-                    open.classList.remove("is-open");
-                    open.querySelector(".faq-item__q").setAttribute("aria-expanded", "false");
-                });
-                if (!wasOpen) {
-                    item.classList.add("is-open");
-                    btn.setAttribute("aria-expanded", "true");
-                }
-            });
-        });
-    }
-
     // Mobile nav toggle.
     function initMobileNav() {
         var burger = document.querySelector(".navbar__burger");
         var nav = document.querySelector(".navbar__nav");
         if (!burger || !nav) return;
         burger.addEventListener("click", function () {
-            nav.classList.toggle("is-open");
+            burger.setAttribute("aria-expanded", String(nav.classList.toggle("is-open")));
+        });
+        document.addEventListener("keydown", function (event) {
+            if (event.key === "Escape" && nav.classList.contains("is-open")) {
+                nav.classList.remove("is-open");
+                burger.setAttribute("aria-expanded", "false");
+                burger.focus();
+            }
         });
         nav.querySelectorAll("a").forEach(function (link) {
-            link.addEventListener("click", function () { nav.classList.remove("is-open"); });
+            link.addEventListener("click", function () { nav.classList.remove("is-open"); burger.setAttribute("aria-expanded", "false"); });
         });
     }
 
     document.addEventListener("DOMContentLoaded", function () {
         document.querySelectorAll("[data-upload-zone]").forEach(initUploadZone);
-        initNavbarScroll();
-        initFaqAccordion();
+
         initMobileNav();
 
         // Auto-dismiss alerts after a few seconds.

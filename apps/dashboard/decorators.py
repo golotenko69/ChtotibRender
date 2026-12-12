@@ -16,7 +16,7 @@ def staff_required(view_func):
     def _wrapped(request, *args, **kwargs):
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path(), login_url="dashboard:login")
-        if not request.user.is_staff:
+        if not request.user.is_active or not request.user.is_staff:
             raise PermissionDenied("Доступ к панели управления есть только у сотрудников.")
         return view_func(request, *args, **kwargs)
 

@@ -7,6 +7,9 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import require_POST
 
 from apps.orders.models import OrderRequest
 from apps.print_requests.models import CustomPrintRequest
@@ -32,6 +35,7 @@ DONE_STATUSES = {"COMPLETED", "CANCELLED"}
 # Auth
 # ---------------------------------------------------------------------------
 
+@sensitive_post_parameters('password')
 def login_view(request):
     if request.user.is_authenticated and request.user.is_staff:
         return redirect("dashboard:home")
@@ -41,16 +45,22 @@ def login_view(request):
         if form.is_valid():
             user = form.get_user()
             if not user.is_staff:
-                messages.error(request, "У этого аккаунта нет доступа к панели управления.")
+                messages.error(request, "Неверный логин или пароль.")
             else:
                 auth_login(request, user)
                 next_url = request.POST.get("next") or request.GET.get("next") or reverse("dashboard:home")
-                return redirect(next_url)
+                if next_url.startswith(("/manage/", "/admin/")) and url_has_allowed_host_and_scheme(
+                    next_url, {request.get_host()}, request.is_secure()
+                ):
+                    return redirect(next_url)
+                return redirect("dashboard:home")
         else:
             messages.error(request, "Неверный логин или пароль.")
     return render(request, "dashboard/login.html", {"form": form})
 
 
+@staff_required
+@require_POST
 def logout_view(request):
     auth_logout(request)
     messages.info(request, "Вы вышли из панели управления.")
@@ -127,7 +137,7 @@ def product_list(request):
         products = products.filter(Q(name__icontains=query) | Q(sku__icontains=query))
 
     category_id = request.GET.get("category")
-    if category_id:
+    if category_id and category_id.isascii() and category_id.isdecimal() and len(category_id) <= 18:
         products = products.filter(category_id=category_id)
 
     stock_filter = request.GET.get("stock")
@@ -207,11 +217,12 @@ def product_delete(request, pk):
 
 
 @staff_required
+@require_POST
 def product_toggle_active(request, pk):
     product = get_object_or_404(Product, pk=pk)
     product.is_active = not product.is_active
     product.save(update_fields=["is_active"])
-    return redirect(request.META.get("HTTP_REFERER") or "dashboard:product_list")
+    return redirect("dashboard:product_list")
 
 
 # ---------------------------------------------------------------------------

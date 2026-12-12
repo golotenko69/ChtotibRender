@@ -14,7 +14,7 @@ SORT_OPTIONS = {
 
 
 def catalog(request):
-    products = Product.objects.active().select_related("category")
+    products = Product.objects.active().select_related("category").prefetch_related("images")
 
     query = request.GET.get("q", "").strip()
     if query:
@@ -51,7 +51,7 @@ def product_detail(request, slug):
     )
     related = (
         Product.objects.active()
-        .filter(category=product.category)
+        .select_related("category").prefetch_related("images").filter(category=product.category)
         .exclude(pk=product.pk)[:4]
     )
     return render(request, "products/product_detail.html", {"product": product, "related": related})

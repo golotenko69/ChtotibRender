@@ -59,6 +59,8 @@ class TestScanningRequestForm:
         req = ScanningRequest.objects.first()
         response = client.get(reverse("scanning:success", args=[req.request_number]))
         assert response.status_code == 200
+        client.logout()
+        assert client.get(reverse("scanning:success", args=[req.request_number])).status_code == 404
 
     def test_anonymous_user_can_submit(self, client, sample_image):
         payload = _base_payload()

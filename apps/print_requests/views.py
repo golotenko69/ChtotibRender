@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.core.emails import send_print_request_emails
@@ -18,6 +19,7 @@ def custom_print_request(request):
                     PrintRequestPhoto(request=print_request, image=photo) for photo in photos
                 ])
             send_print_request_emails(print_request)
+            request.session["print_requests_confirmation"] = print_request.request_number
             return redirect("print_requests:success", request_number=print_request.request_number)
     else:
         form = CustomPrintRequestForm()
@@ -26,5 +28,7 @@ def custom_print_request(request):
 
 
 def success(request, request_number):
+    if request.session.get("print_requests_confirmation") != request_number:
+        raise Http404
     print_request = get_object_or_404(CustomPrintRequest, request_number=request_number)
     return render(request, "orders/success.html", {"object": print_request, "kind": "печать модели"})

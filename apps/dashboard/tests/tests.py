@@ -44,7 +44,7 @@ class TestDashboardAccess:
         assert response.url == reverse("dashboard:home")
 
     def test_logout_redirects_to_login(self, staff_client):
-        response = staff_client.get(reverse("dashboard:logout"))
+        response = staff_client.post(reverse("dashboard:logout"))
         assert response.status_code == 302
         assert response.url == reverse("dashboard:login")
 
@@ -176,3 +176,43 @@ class TestRequestQueueManagement:
         assert response.status_code == 200
         response_cancelled = staff_client.get(reverse("dashboard:order_list"), {"status": "CANCELLED"})
         assert response_cancelled.status_code == 200
+
+
+def test_all_panel_routes_reject_visitors(client, django_user_model):
+    from apps.dashboard.urls import urlpatterns
+
+    paths = ["/admin/", "/admin/login/", "/admin/auth/user/", "/media/scanning_requests/test.jpg"]
+    for route in urlpatterns:
+        if route.name != "login":
+            args = [1] if "<int:pk>" in str(route.pattern) else []
+            paths.append(reverse(f"dashboard:{route.name}", args=args))
+    for url in paths:
+        for method in (client.get, client.post):
+            response = method(url)
+            assert response.status_code == 302
+            assert response.url.startswith(reverse("dashboard:login"))
+
+    client.force_login(django_user_model.objects.create_user(username="visitor"))
+    for url in [*paths, reverse("dashboard:login")]:
+        assert client.get(url).status_code == 403
+        assert client.post(url).status_code == 403
+
+
+def test_panel_mutations_require_post_and_csrf(admin_user, product):
+    from django.test import Client
+
+    browser = Client(enforce_csrf_checks=True)
+    browser.force_login(admin_user)
+    for url in (reverse("dashboard:logout"), reverse("dashboard:product_toggle_active", args=[product.pk])):
+        assert browser.get(url).status_code == 405
+        assert browser.post(url).status_code == 403
+    product.refresh_from_db()
+    assert product.is_active
+    assert "no-store" in browser.get(reverse("dashboard:home"))["Cache-Control"]
+
+
+def test_staff_redirect_is_local(client, admin_user):
+    response = client.post(reverse("dashboard:login"), {
+        "username": "admin", "password": "StrongPass123!", "next": "https://example.org/",
+    })
+    assert response.url == reverse("dashboard:home")

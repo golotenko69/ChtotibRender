@@ -1,0 +1,18 @@
+@font-face {
+    font-family: Unbounded;
+    src: url('../fonts/unbounded.ttf') format('truetype');
+    font-weight: 200 900;
+    font-display: swap;
+}
+
+:root {
+    --studio-paper: #faf9f7;
+    --studio-ink: #1b1c20;
+    --studio-muted: #55565b;
+    --studio-forest: #25262a;
+    --studio-forest-dark: #414449;
+    --studio-line: #dededc;
+    --studio-wash: #efefed;
+    --font-brand: Unbounded, system-ui, sans-serif;
+    --font-sans: system-ui, sans-serif;
+}

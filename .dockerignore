@@ -16,3 +16,12 @@ logs
 README.md
 docker-compose.yml
 docker-compose.prod.yml
+.claude
+.idea
+design
+.env.*
+nginx/certs
+*.dump
+*.sql
+*.pem
+*.key

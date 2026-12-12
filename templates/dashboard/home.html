@@ -1,6 +1,6 @@
 {% extends "dashboard/base.html" %}
-{% block title %}Дашборд{% endblock %}
-{% block page_title %}Дашборд{% endblock %}
+{% block title %}Сводка{% endblock %}
+{% block page_title %}Сводка{% endblock %}
 
 {% block content %}
 <div class="dash-stats-grid">
@@ -25,7 +25,7 @@
 <div class="dash-queue-grid">
     {% for s in stats %}
     <div class="dash-queue-card">
-        <h3>{{ s.label }}</h3>
+        <h2>{{ s.label }}</h2>
         <div class="dash-queue-card__row"><span>Новые</span><strong>{{ s.new }}</strong></div>
         <div class="dash-queue-card__row"><span>В работе</span><strong>{{ s.in_progress }}</strong></div>
         <div class="dash-queue-card__row"><span>Завершено</span><strong>{{ s.done }}</strong></div>
@@ -34,7 +34,7 @@
     </div>
     {% endfor %}
     <div class="dash-queue-card">
-        <h3>Каталог</h3>
+        <h2>Каталог</h2>
         <div class="dash-queue-card__row"><span>Всего товаров</span><strong>{{ products_total }}</strong></div>
         <div class="dash-queue-card__row"><span>Нет в наличии</span><strong>{{ products_out_of_stock }}</strong></div>
         <div class="dash-queue-card__row"><span>Категорий</span><strong>{{ categories_total }}</strong></div>

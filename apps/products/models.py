@@ -36,7 +36,7 @@ class Category(models.Model):
 
 class ProductQuerySet(models.QuerySet):
     def active(self):
-        return self.filter(is_active=True)
+        return self.filter(is_active=True).exclude(category__is_active=False)
 
     def featured(self):
         return self.active().filter(is_featured=True)

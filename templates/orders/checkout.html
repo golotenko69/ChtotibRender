@@ -5,11 +5,11 @@
 {% block content %}
 <section class="section section--warm">
     <div class="container narrow">
-        <span class="section-label">Оформление</span>
-        <h1 class="extrude-line" style="margin-bottom:36px;">Оформить заявку</h1>
+
+        <h1 class="order-title">Оформить заявку</h1>
 
         <div class="checkout-summary">
-            <p class="form-field label" style="font-family:var(--font-mono);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--color-ink-muted);margin:0 0 10px;">Ваш заказ</p>
+            <h2>Ваш заказ</h2>
             <ul class="list">
                 {% for entry in cart %}
                     <li>{{ entry.product.name }} × {{ entry.quantity }} — {{ entry.subtotal|floatformat:0|intcomma }} ₽</li>

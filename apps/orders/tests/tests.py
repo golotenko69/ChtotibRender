@@ -83,6 +83,9 @@ class TestCheckout:
         response = client.get(reverse("orders:success", args=[order.request_number]))
         assert response.status_code == 200
         assert order.request_number in response.content.decode()
+        assert order.phone not in response.content.decode()
+        client.logout()
+        assert client.get(reverse("orders:success", args=[order.request_number])).status_code == 404
 
     def test_snapshot_survives_product_price_change(self, client, product):
         self._add_to_cart(client, product, qty=1)
@@ -105,3 +108,16 @@ class TestOrderRequestAdminPermissions:
     def test_staff_can_access_admin(self, staff_client):
         response = staff_client.get("/admin/orders/orderrequest/")
         assert response.status_code == 200
+
+
+def test_cart_rechecks_availability(client, product):
+    add = reverse("orders:cart_add", args=[product.pk])
+    client.post(add, {"quantity": product.stock + 1})
+    assert not client.session.get("cart")
+    client.post(add, {"quantity": 1})
+    client.post(reverse("orders:cart_update", args=[product.pk]), {"quantity": ""})
+    assert client.session["cart"][str(product.pk)]["quantity"] == 1
+    product.delete()
+    client.post(reverse("orders:checkout"), {"first_name": "Иван", "phone": "+79001234567"})
+    assert not OrderRequest.objects.exists()
+    assert not client.session["cart"]

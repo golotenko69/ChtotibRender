@@ -2,9 +2,12 @@ name: CI
 
 on:
   push:
-    branches: ["main", "develop"]
+    branches: ["main", "develop", "codex/**"]
   pull_request:
     branches: ["main", "develop"]
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -38,10 +41,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: "pip"
@@ -66,3 +69,9 @@ jobs:
 
       - name: Docker build
         run: docker build -t 3dprint-web:ci .
+
+      - name: Production checks
+        run: |
+          docker run --rm -e DJANGO_SETTINGS_MODULE=config.settings.prod \
+            -e SECRET_KEY="$(openssl rand -hex 48)" -e ALLOWED_HOSTS=ci.example.org \
+            3dprint-web:ci sh -ec 'pip check && python manage.py check --deploy --fail-level WARNING && python manage.py collectstatic --noinput'

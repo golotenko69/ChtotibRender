@@ -1,6 +1,6 @@
 # Чтотиб Render — сервис 3D-печати и 3D-сканирования
 
-Production-ready Django-монолит для сервиса 3D-печати: каталог готовых
+Django-монолит для сервиса 3D-печати: каталог готовых
 изделий, заявки на печать собственных 3D-моделей, заявки на
 3D-сканирование объектов и система заявок вместо классического
 интернет-магазина с оплатой.
@@ -42,7 +42,7 @@ Production-ready Django-монолит для сервиса 3D-печати: к
 └── manage.py
 ```
 
-**Технологии:** Django 5, PostgreSQL, Django Templates + vanilla JS,
+**Технологии:** Django 5.2 LTS, PostgreSQL, Django Templates + vanilla JS,
 Gunicorn, Nginx, Docker / docker-compose, GitHub Actions, pytest.
 
 **Ключевой поток данных:**
@@ -88,7 +88,7 @@ Gunicorn, Nginx, Docker / docker-compose, GitHub Actions, pytest.
   после каждой заявки; консольный backend в dev, SMTP в prod;
   ошибки отправки логируются и не прерывают сохранение заявки.
 - Безопасная загрузка файлов: allow-list расширений, запрет
-  исполняемых/скриптовых файлов, проверка magic-bytes для изображений,
+  исполняемых/скриптовых файлов, проверка формата и декодирование фото (до 32 Мп),
   ограничение размера и количества файлов, случайные имена файлов на диске.
 - SEO: title/description на каждую страницу, Open Graph, canonical,
   `sitemap.xml`, `robots.txt`.
@@ -248,13 +248,15 @@ ruff check .
 ## 9. Production deployment
 
 ```bash
-cp .env.example .env         # заполнить боевыми значениями
+test -f .env || cp .env.example .env
+# Заполните .env и настройте HTTPS по разделу 11 перед запуском.
+docker compose -f docker-compose.prod.yml config --quiet
 docker compose -f docker-compose.prod.yml up --build -d
 ```
 
 Сервисы: `web` (Gunicorn) + `db` (PostgreSQL) + `nginx` (reverse proxy,
 раздача `/static/` и `/media/`). Для HTTPS положите сертификаты в
-`nginx/certs/` и раскомментируйте HTTPS-блок в `nginx/nginx.conf`.
+`nginx/certs/` и подключите конфигурацию из раздела 11.
 
 Production settings (`config/settings/prod.py`) требуют явного
 `SECRET_KEY` и `ALLOWED_HOSTS`, включают `SECURE_SSL_REDIRECT`,
@@ -265,7 +267,7 @@ Production settings (`config/settings/prod.py`) требуют явного
 
 ## 10. CI/CD
 
-**CI** (`.github/workflows/ci.yml`) на каждый push/PR: checkout →
+**CI** (`.github/workflows/ci.yml`) при push в main, develop, codex/** и PR в main или develop: checkout →
 установка зависимостей → `ruff check` → `manage.py check` → проверка
 отсутствия несозданных миграций → `migrate` → `pytest` → `docker build`.
 
@@ -284,10 +286,15 @@ GitHub → GitHub Actions → Tests → Docker Build → Docker Registry
 
 | Secret | Назначение |
 |---|---|
-| `REGISTRY_USERNAME` / `REGISTRY_PASSWORD` | логин в Docker-реестр |
-| `REGISTRY_IMAGE` | полное имя образа, напр. `ghcr.io/org/3dprint-web` |
 | `SSH_HOST` / `SSH_USER` / `SSH_PRIVATE_KEY` / `SSH_PORT` | доступ к VPS |
 | `DEPLOY_PATH` | путь к проекту (с `docker-compose.prod.yml` и `.env`) на VPS |
+
+Образ в GHCR публикуется через встроенный GITHUB_TOKEN. Если SSH_HOST
+не задан, шаг на VPS пропускается. Перед слиянием в main синхронизируйте
+на сервере nginx/nginx.conf и docker-compose.prod.yml с выбранным коммитом
+без изменения окончаний строк. CD проверяет SHA-256 обоих файлов,
+чтобы защиту загрузок нельзя было случайно пропустить при обновлении образа.
+При несовпадении конфигурации деплой остановится до обновления контейнеров.
 
 Секреты задаются в **Settings → Secrets and variables → Actions** и
 никогда не попадают в репозиторий.
@@ -296,10 +303,25 @@ GitHub → GitHub Actions → Tests → Docker Build → Docker Registry
 
 ## 11. Nginx
 
-`nginx/nginx.conf`: `/static/` и `/media/` отдаются напрямую из
-volume, всё остальное проксируется на `web:8000` (Gunicorn). Закомментированный
-блок для HTTPS/443 включается после размещения сертификатов в
-`nginx/certs/`.
+Публичны статика и изображения из product_images и categories.
+Запросы к моделям и фото клиентов обрабатывает Django. Оба интерфейса
+администрирования требуют активного пользователя с is_staff. Для входа
+используется /manage/login/. Права Django Admin дополнительно зависят
+от разрешений сотрудника. Снимайте is_staff при отзыве доступа.
+
+Для прямого HTTPS на VPS поместите fullchain.pem и privkey.pem
+в nginx/certs/ и скопируйте nginx/https.conf.example в
+nginx/certs/https-site.conf. Закройте доступ к ключу для посторонних.
+Укажите настоящий домен в ALLOWED_HOSTS, HTTPS-адрес в CSRF_TRUSTED_ORIGINS,
+отдельный случайный SECRET_KEY и уникальный POSTGRES_PASSWORD.
+Оставьте SECURE_SSL_REDIRECT=True. Проверьте поддержку HTTPS на всех
+поддоменах до включения длительного HSTS. Директория nginx/certs/
+исключена из Git и контекста сборки.
+
+После обновления сертификатов проверьте nginx -t и перезагрузите Nginx.
+При изменении nginx.conf пересоздайте контейнер nginx, если файл
+на сервере был заменён атомарно.
+
 
 ---
 
@@ -348,20 +370,18 @@ cat backup.dump | docker compose exec -T db pg_restore -U printshop -d printshop
 ```
 
 ---
+## 14. Проверка релиза
 
-## 14. Известные ограничения среды сборки
+Перед обновлением сделайте резервные копии PostgreSQL и media.
+Проверьте SMTP и домен. Первый запуск применяет миграции автоматически.
 
-Этот проект был сгенерирован в песочнице без доступа к сети и без
-предустановленного Django/PostgreSQL, поэтому `pip install`,
-`manage.py migrate`, `pytest` и `docker build` не были выполнены
-автоматически в процессе генерации. Файлы миграций (`apps/*/migrations/0001_initial.py`)
-написаны вручную по моделям и включены в репозиторий — `migrate`
-не полагается на `makemigrations` во время запуска контейнера.
-Код прошёл ручную проверку на согласованность (компиляция всех `.py`
-файлов, соответствие имён URL между `urls.py`/`reverse()`/`{% url %}`,
-соответствие полей моделей и миграций), но перед продакшен-
-использованием обязательно выполните шаги из раздела «Быстрый старт»
-и раздела «Тесты и линт» у себя, чтобы подтвердить успешный `migrate`,
-прохождение `pytest` (включая `makemigrations --check --dry-run`,
-который должен пройти без изменений, если миграции и модели
-согласованы) и сборку `docker build`.
+```bash
+docker compose -f docker-compose.prod.yml exec web python manage.py check --deploy --fail-level WARNING
+docker compose -f docker-compose.prod.yml exec nginx nginx -t
+docker compose -f docker-compose.prod.yml ps
+```
+
+Проверьте редирект HTTP → HTTPS, каталог, три формы и вход сотрудника.
+Убедитесь, что в гостевой сессии страницы заявок и клиентские файлы
+недоступны. При откате используйте сохранённый тег предыдущего образа
+и совместимые с ним конфигурацию и схему БД.

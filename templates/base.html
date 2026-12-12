@@ -1,6 +1,7 @@
 {% load static %}<!DOCTYPE html>
 <html lang="ru">
 <head>
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{% static 'images/monogram.svg' %}">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Чтотиб Render — 3D-печать и 3D-сканирование{% endblock %}</title>
@@ -9,10 +10,13 @@
     <meta property="og:title" content="{% block og_title %}3D-печать и 3D-сканирование{% endblock %}">
     <meta property="og:description" content="{% block og_description %}Готовые изделия, печать моделей на заказ и 3D-сканирование объектов.{% endblock %}">
     <meta property="og:type" content="website">
-    <link rel="stylesheet" href="{% static 'css/main.css' %}">
+    <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=workshop">
+    <link rel="stylesheet" href="{% static 'css/main.css' %}?v=workshop">
+    <link rel="stylesheet" href="{% static 'css/shop.css' %}?v=workshop">
     {% block extra_head %}{% endblock %}
 </head>
 <body>
+    <a class="skip-link" href="#content">Перейти к содержанию</a>
     {% include "components/navbar.html" %}
 
     {% if messages %}
@@ -23,13 +27,13 @@
         </div>
     {% endif %}
 
-    <main>
+    <main id="content">
         {% block content %}{% endblock %}
     </main>
 
     {% include "components/footer.html" %}
 
-    <script src="{% static 'js/main.js' %}"></script>
+    <script src="{% static 'js/main.js' %}?v=studio"></script>
     {% block extra_scripts %}{% endblock %}
 </body>
 </html>

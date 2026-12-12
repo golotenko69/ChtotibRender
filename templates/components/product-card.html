@@ -1,13 +1,12 @@
 {% load humanize %}
-<article class="product-card">
-    <a href="{{ product.get_absolute_url }}" class="product-card__media">
+<article class="product-card{% if not product.main_image and not product.images.all %} product-card--compact{% endif %}">
+    {% if product.main_image or product.images.all %}
+    <a href="{{ product.get_absolute_url }}" class="product-card__media" aria-label="{{ product.name }}">
         {% if product.main_image %}
-            <img src="{{ product.main_image.url }}" alt="{{ product.name }}" loading="lazy">
-        {% else %}
-            <div class="product-card__cube-placeholder">{% include "components/cube-logo.html" with size=64 %}</div>
+            <img src="{{ product.main_image.url }}" alt="{{ product.name }}" loading="lazy" width="640" height="480">
+        {% elif product.images.all %}
+            <img src="{{ product.images.all.0.image.url }}" alt="{{ product.name }}" loading="lazy" width="640" height="480">
         {% endif %}
-        <span class="corner-brackets"><span></span><span></span><span></span><span></span></span>
-        {% if product.category %}<span class="product-card__category-tag">{{ product.category.name }}</span>{% endif %}
         {% if product.discount_percent %}
             <span class="product-card__badge">-{{ product.discount_percent }}%</span>
         {% endif %}
@@ -15,8 +14,9 @@
             <span class="product-card__badge product-card__badge--muted">Нет в наличии</span>
         {% endif %}
     </a>
+    {% endif %}
     <div class="product-card__body">
-        <p class="product-card__sku">{{ product.sku }}</p>
+        <p class="product-card__sku">{% if product.category %}{{ product.category.name }}{% endif %}</p>
         <h3 class="product-card__title"><a href="{{ product.get_absolute_url }}">{{ product.name }}</a></h3>
         {% if product.short_description %}<p class="product-card__desc">{{ product.short_description }}</p>{% endif %}
         <div class="product-card__meta-row">
@@ -24,12 +24,12 @@
                 {{ product.price|floatformat:0|intcomma }} ₽
                 {% if product.old_price %}<span class="product-card__old-price">{{ product.old_price|floatformat:0|intcomma }} ₽</span>{% endif %}
             </span>
-        </div>
         <form method="post" action="{% url 'orders:cart_add' product.id %}">
             {% csrf_token %}
             <input type="hidden" name="quantity" value="1">
-            <input type="hidden" name="next" value="{{ request.path }}">
-            <button type="submit" class="product-card__cta" {% if not product.is_in_stock %}disabled{% endif %}>Заказать</button>
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="product-card__cta" {% if not product.is_in_stock %}disabled{% endif %}>{% if product.is_in_stock %}В корзину{% else %}Нет в наличии{% endif %}</button>
         </form>
+        </div>
     </div>
 </article>

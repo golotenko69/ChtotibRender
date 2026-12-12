@@ -6,8 +6,8 @@
 
 {% block content %}
 <form method="get" class="dash-filterbar">
-    <input type="text" name="q" value="{{ query }}" placeholder="Поиск по названию или артикулу" class="dash-input" style="max-width:260px;">
-    <select name="category" class="dash-input dash-select" style="max-width:200px;" onchange="this.form.submit()">
+    <input type="text" aria-label="Поиск по названию или артикулу" name="q" value="{{ query }}" placeholder="Поиск по названию или артикулу" class="dash-input" style="max-width:260px;">
+    <select aria-label="Категория" name="category" class="dash-input dash-select" style="max-width:200px;" onchange="this.form.submit()">
         <option value="">Все категории</option>
         {% for c in categories %}
             <option value="{{ c.id }}" {% if category_id == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
@@ -34,7 +34,7 @@
                     {% if product.main_image %}
                         <img src="{{ product.main_image.url }}" class="dash-table__thumb" alt="">
                     {% else %}
-                        <span class="dash-table__thumb-placeholder">{% include "components/cube-logo.html" with size=24 %}</span>
+                        <span class="dash-table__thumb-placeholder">—</span>
                     {% endif %}
                     <a href="{% url 'dashboard:product_edit' product.pk %}">{{ product.name }}</a>
                 </td>

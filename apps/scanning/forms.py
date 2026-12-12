@@ -25,7 +25,7 @@ class MultiImageField(forms.FileField):
         cleaned = []
         for f in data:
             validate_image_upload(f)
-            validate_image_content(f.file)
+            validate_image_content(f)
             cleaned.append(f)
         return cleaned
 

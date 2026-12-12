@@ -76,6 +76,43 @@ class TestNoClientAccounts:
         response = client.get("/profile/")
         assert response.status_code == 404
 
-    def test_admin_login_still_works_for_staff(self, client):
+    def test_admin_login_uses_staff_entry(self, client):
         response = client.get("/admin/login/")
-        assert response.status_code == 200
+        assert response.status_code == 302
+        assert response.url.startswith(reverse("dashboard:login"))
+
+
+def test_upload_requires_staff(client, admin_user, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    model = tmp_path / "print_requests" / "models" / "sample.stl"
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"sample")
+    url = "/media/print_requests/models/sample.stl"
+    assert client.get(url).status_code == 302
+    client.force_login(admin_user)
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response["Content-Disposition"].startswith("attachment;")
+    response.close()
+
+
+def test_featured_product_needs_photo(client, product):
+    product.is_featured = True
+    product.main_image = ""
+    product.save()
+    assert product.name not in client.get("/").content.decode()
+    product.main_image = "product_images/example.webp"
+    product.save()
+    assert product.name in client.get("/").content.decode()
+
+
+def test_rejects_broken_image_with_jpeg_header():
+    from django.core.exceptions import ValidationError
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.core.validators import validate_image_content
+
+    fake = SimpleUploadedFile("test.jpg", b"\xff\xd8\xff\xe0" + bytes(64))
+    with pytest.raises(ValidationError):
+        validate_image_content(fake)
+    assert fake.tell() == 0

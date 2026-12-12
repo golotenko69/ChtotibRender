@@ -1,0 +1,11 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/theme.css' %}">
+    <link rel="stylesheet" href="{% static 'css/staff-admin.css' %}">
+{% endblock %}
+{% block branding %}
+    <div id="site-name"><a class="staff-brand" href="{% url 'admin:index' %}">Чтотиб <b>Render</b></a></div>
+{% endblock %}
+{% block nav-global %}<a href="{% url 'dashboard:home' %}">Панель сотрудников</a>{% endblock %}

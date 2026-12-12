@@ -23,7 +23,7 @@ def _safe_send(subject, message, recipient_list):
             fail_silently=False,
         )
     except Exception:
-        logger.exception("Не удалось отправить email на %s", recipient_list)
+        logger.error("Не удалось отправить уведомление по электронной почте")
 
 
 def _admin_recipients():
